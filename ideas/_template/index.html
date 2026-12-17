@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>アイデアタイトル - Idea Lab</title>
+  <meta name="description" content="このアイデアの説明文をここに入れます。">
+  <!-- SNSシェア用 OGP（公開URLに合わせて og:image 等を設定） -->
+  <meta property="og:title" content="アイデアタイトル">
+  <meta property="og:description" content="このアイデアの説明文をここに入れます。">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <style>
+    body {
+      margin: 0;
+      background: #0b0d12;
+      color: #f3f5f8;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      padding: 20px;
+    }
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      max-width: 900px;
+      margin: 0 auto 24px;
+    }
+    a {
+      color: #38bdf8;
+      text-decoration: none;
+      font-size: 14px;
+    }
+    main {
+      max-width: 900px;
+      margin: 0 auto;
+    }
+  </style>
+</head>
+<body>
+  <nav class="topbar">
+    <a href="../../index.html">← Idea一覧へ戻る</a>
+    <a id="share-x" href="#" target="_blank" rel="noopener noreferrer">Xでシェア</a>
+  </nav>
+
+  <main>
+    <h1>アイデアタイトル</h1>
+    <p>ここにプロトタイプを実装します。</p>
+  </main>
+
+  <script>
+    const shareBtn = document.getElementById('share-x');
+    shareBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const text = encodeURIComponent(document.title);
+      const url = encodeURIComponent(location.href);
+      window.open(`https://twitter.com/intent/tweet?text=${text}&url=${url}`, '_blank', 'noopener,noreferrer');
+    });
+  </script>
+</body>
+</html>

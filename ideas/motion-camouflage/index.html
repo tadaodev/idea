@@ -1,0 +1,1186 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>とまったら消えちゃうジェネレータ - Idea Lab</title>
+  <meta name="description" content="止めると跡形もなく消え、動かすと好きな文字や白黒画像・アニメーションGIFが浮かび上がる錯視ジェネレータ。ブラウザ完結で動画書き出しにも対応。">
+  <meta property="og:title" content="とまったら消えちゃうジェネレータ">
+  <meta property="og:description" content="止めると完全に消えるのに、動かすと文字や画像・GIFが浮かび上がる！ブラウザだけで作って動画保存もできます。">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <style>
+    :root {
+      --bg: #090b10;
+      --panel: #131722;
+      --panel-2: #1a2030;
+      --border: #262f42;
+      --text: #f3f5f8;
+      --muted: #9aa4b8;
+      --accent: #38bdf8;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+      min-height: 100vh;
+      padding: 16px 16px 48px;
+    }
+
+    .app {
+      max-width: 960px;
+      margin: 0 auto;
+    }
+
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .back-link {
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13px;
+    }
+
+    .back-link:hover {
+      color: var(--accent);
+    }
+
+    .share-link {
+      color: #fff;
+      background: #1d9bf0;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+
+    .share-link:hover {
+      opacity: 0.9;
+    }
+
+    h1 {
+      margin: 0 0 6px;
+      font-size: clamp(20px, 3vw, 26px);
+    }
+
+    .subtitle {
+      margin: 0 0 16px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .stage-wrap {
+      position: relative;
+      background: #000;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 12px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: auto;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .stage-badge {
+      position: absolute;
+      top: 10px;
+      left: 10px;
+      background: rgba(0, 0, 0, 0.72);
+      color: #e2e8f0;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      font-size: 12px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
+    .rec-badge {
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      background: rgba(239, 68, 68, 0.9);
+      color: #fff;
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 999px;
+      pointer-events: none;
+    }
+
+    .rec-badge.active {
+      display: inline-flex;
+    }
+
+    .rec-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #fff;
+      animation: blink 1s infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.25; }
+    }
+
+    .action-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+    }
+
+    .btn-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    button:hover {
+      border-color: var(--accent);
+    }
+
+    button.primary {
+      background: var(--accent);
+      color: #06131c;
+      border-color: var(--accent);
+    }
+
+    button.record {
+      background: #2b1419;
+      border-color: #7f1d1d;
+      color: #fecaca;
+    }
+
+    button.record.recording {
+      background: var(--danger);
+      border-color: var(--danger);
+      color: #fff;
+    }
+
+    button:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .controls {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+    }
+
+    .tab-btn {
+      flex: 1;
+      text-align: center;
+      padding: 10px 12px;
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--muted);
+    }
+
+    .tab-btn.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+
+    .mode-panel {
+      display: none;
+    }
+
+    .mode-panel.active {
+      display: block;
+    }
+
+    .control-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 14px;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .field label {
+      font-size: 12px;
+      color: var(--muted);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .field label strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    input[type="text"],
+    select {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 12px;
+      font-size: 14px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+
+    .dropzone {
+      border: 1.5px dashed var(--border);
+      border-radius: 10px;
+      padding: 16px;
+      text-align: center;
+      background: rgba(255, 255, 255, 0.02);
+      cursor: pointer;
+      margin-bottom: 14px;
+      transition: border-color 0.15s ease, background 0.15s ease;
+    }
+
+    .dropzone.dragover {
+      border-color: var(--accent);
+      background: rgba(56, 189, 248, 0.08);
+    }
+
+    .dropzone p {
+      margin: 0 0 6px;
+      font-size: 13px;
+    }
+
+    .dropzone small {
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .checkbox-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+      margin-top: 10px;
+    }
+
+    .checkbox-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      color: var(--text);
+    }
+
+    .status-msg {
+      margin-top: 14px;
+      font-size: 12px;
+      color: var(--muted);
+      min-height: 18px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <nav class="topbar">
+      <a class="back-link" href="../../index.html">← Idea一覧へ戻る</a>
+      <a id="share-x" class="share-link" href="#" target="_blank" rel="noopener noreferrer">Xでシェア</a>
+    </nav>
+
+    <h1>とまったら消えちゃうジェネレータ</h1>
+    <p class="subtitle">一時停止するとただのドット画面、動かすと文字・画像・アニメーションGIFが浮かび上がります（完全ブラウザ処理・サーバー送信なし）。</p>
+
+    <div class="stage-wrap">
+      <canvas id="canvas" width="900" height="450"></canvas>
+      <div id="stage-badge" class="stage-badge">再生中（クリックで一時停止）</div>
+      <div id="rec-badge" class="rec-badge"><span class="rec-dot"></span>REC <span id="rec-time">00:00</span></div>
+    </div>
+
+    <div class="action-bar">
+      <div class="btn-group">
+        <button id="toggle-play" class="primary" type="button">一時停止</button>
+        <button id="toggle-record" class="record" type="button">● 動画録画を開始</button>
+      </div>
+      <span class="hint">録画中に画面クリックで「停止（消える）→再生（見える）」の演出も撮れます</span>
+    </div>
+
+    <section class="controls">
+      <div class="tabs" role="tablist">
+        <button id="tab-text" class="tab-btn active" type="button" role="tab" aria-selected="true">文字モード</button>
+        <button id="tab-image" class="tab-btn" type="button" role="tab" aria-selected="false">画像・GIFモード（白黒カモフラージュ）</button>
+      </div>
+
+      <!-- 文字モード -->
+      <div id="panel-text" class="mode-panel active">
+        <div class="control-grid">
+          <div class="field">
+            <label for="text-input">表示する文字</label>
+            <input id="text-input" type="text" value="見える？" placeholder="好きな文字を入力">
+          </div>
+          <div class="field">
+            <label for="font-size">文字の大きさ <strong id="font-size-val">260px</strong></label>
+            <input id="font-size" type="range" min="60" max="320" value="260">
+          </div>
+        </div>
+      </div>
+
+      <!-- 画像・GIFモード -->
+      <div id="panel-image" class="mode-panel">
+        <div id="dropzone" class="dropzone" style="margin-bottom: 0;">
+          <p id="dropzone-label">ここに画像 / GIF をドラッグ＆ドロップ、またはクリックして選択</p>
+          <small>PNG / JPG / WebP / アニメーションGIF 対応（全画面フィット・中央固定・ブラウザ完結）</small>
+          <input id="image-input" type="file" accept="image/*" hidden>
+        </div>
+      </div>
+
+      <div id="status-msg" class="status-msg"></div>
+    </section>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+    const width = canvas.width;
+    const height = canvas.height;
+
+    // 固定パラメータ（シンプル構成）
+    const FLOW_SPEED = 90;  // px / sec
+    const DOT_COUNT = 60000;
+    const THRESHOLD = 128;
+    const MAX_GIF_FRAMES = 180;
+
+    // マスク用キャンバス（透過 = 背景(層A), 不透明白 = 対象(層B)）
+    const maskCanvas = document.createElement('canvas');
+    maskCanvas.width = width;
+    maskCanvas.height = height;
+    const maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true });
+
+    // 画像・GIFの二値化キャッシュ（透過 = 背景, 不透明白 = 対象）
+    const processedImgCanvas = document.createElement('canvas');
+    const processedImgCtx = processedImgCanvas.getContext('2d', { willReadFrequently: true });
+
+    // ドット方式用のフレームバッファ（ImageData高速描画で継ぎ目ゼロ）
+    const dotFrameImageData = ctx.createImageData(width, height);
+    const dotFrameU32 = new Uint32Array(dotFrameImageData.data.buffer);
+
+    function rgbaToU32(r, g, b, a) {
+      const buf = new Uint8ClampedArray([r, g, b, a]);
+      return new Uint32Array(buf.buffer)[0];
+    }
+    const BLACK_U32 = rgbaToU32(0, 0, 0, 255);
+    const DOT_PALETTE_U32 = [
+      rgbaToU32(255, 255, 245, 255),
+      rgbaToU32(240, 240, 232, 255),
+      rgbaToU32(225, 225, 218, 255),
+      rgbaToU32(210, 210, 205, 255)
+    ];
+
+    // UI要素
+    const stageBadge = document.getElementById('stage-badge');
+    const recBadge = document.getElementById('rec-badge');
+    const recTimeEl = document.getElementById('rec-time');
+    const togglePlayBtn = document.getElementById('toggle-play');
+    const toggleRecordBtn = document.getElementById('toggle-record');
+    const statusMsg = document.getElementById('status-msg');
+
+    const shareXBtn = document.getElementById('share-x');
+    const tabTextBtn = document.getElementById('tab-text');
+    const tabImageBtn = document.getElementById('tab-image');
+    const panelText = document.getElementById('panel-text');
+    const panelImage = document.getElementById('panel-image');
+
+    const textInput = document.getElementById('text-input');
+    const fontSizeInput = document.getElementById('font-size');
+    const fontSizeVal = document.getElementById('font-size-val');
+
+    const dropzone = document.getElementById('dropzone');
+    const dropzoneLabel = document.getElementById('dropzone-label');
+    const imageInput = document.getElementById('image-input');
+
+    // URLパラメータから文字設定を復元（?t=文字&s=サイズ）
+    const urlParams = new URLSearchParams(location.search);
+    if (urlParams.has('t')) {
+      textInput.value = urlParams.get('t').slice(0, 60);
+    }
+    if (urlParams.has('s')) {
+      const parsedSize = Math.min(320, Math.max(60, Number(urlParams.get('s')) || 260));
+      fontSizeInput.value = String(parsedSize);
+      fontSizeVal.textContent = `${parsedSize}px`;
+    }
+
+    const state = {
+      mode: 'text',
+      isPaused: false,
+      text: textInput.value,
+      fontSize: Number(fontSizeInput.value),
+      scrollX: width + 40,
+      layerBOffsetX: 0
+    };
+
+    // 独立した2層の高密度ドット（層A: 静止, 層B: 一定速度で流れる）
+    function createDotLayer(count) {
+      const x = new Float32Array(count);
+      const y = new Int16Array(count);
+      const c = new Uint32Array(count);
+      for (let i = 0; i < count; i++) {
+        x[i] = Math.random() * width;
+        y[i] = Math.floor(Math.random() * (height - 1));
+        c[i] = DOT_PALETTE_U32[Math.floor(Math.random() * DOT_PALETTE_U32.length)];
+      }
+      return { x, y, c };
+    }
+
+    const dotLayerA = createDotLayer(DOT_COUNT);
+    const dotLayerB = createDotLayer(DOT_COUNT);
+
+    // 画像 / アニメーションGIF状態
+    let sourceImage = null;
+    let gifFrames = [];
+    let gifFrameIndex = 0;
+    let gifLastFrameTime = 0;
+
+    // 初回画像モード用のサンプル図形（白い背景に黒い星）
+    function createSampleSilhouette() {
+      const c = document.createElement('canvas');
+      c.width = 400;
+      c.height = 400;
+      const g = c.getContext('2d');
+      g.fillStyle = '#ffffff';
+      g.fillRect(0, 0, 400, 400);
+
+      g.fillStyle = '#000000';
+      g.beginPath();
+      const cx = 200;
+      const cy = 205;
+      const spikes = 5;
+      const outerR = 165;
+      const innerR = 72;
+      for (let i = 0; i < spikes * 2; i++) {
+        const r = i % 2 === 0 ? outerR : innerR;
+        const a = (i * Math.PI) / spikes - Math.PI / 2;
+        const x = cx + Math.cos(a) * r;
+        const y = cy + Math.sin(a) * r;
+        if (i === 0) g.moveTo(x, y);
+        else g.lineTo(x, y);
+      }
+      g.closePath();
+      g.fill();
+      return c;
+    }
+
+    // 画像を白黒二値化（全画面フィット・対象 = 不透明白, 背景 = 完全透過）
+    function rebuildProcessedImage() {
+      if (!sourceImage) return;
+      const iw = sourceImage.naturalWidth || sourceImage.width;
+      const ih = sourceImage.naturalHeight || sourceImage.height;
+      if (!iw || !ih) return;
+
+      const fitScale = Math.min(width / iw, height / ih);
+      const drawW = Math.max(1, Math.round(iw * fitScale));
+      const drawH = Math.max(1, Math.round(ih * fitScale));
+
+      processedImgCanvas.width = drawW;
+      processedImgCanvas.height = drawH;
+
+      processedImgCtx.fillStyle = '#ffffff';
+      processedImgCtx.fillRect(0, 0, drawW, drawH);
+      processedImgCtx.drawImage(sourceImage, 0, 0, drawW, drawH);
+
+      const imgData = processedImgCtx.getImageData(0, 0, drawW, drawH);
+      const data = imgData.data;
+
+      for (let i = 0; i < data.length; i += 4) {
+        const lum = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        if (lum < THRESHOLD) {
+          data[i] = 255;
+          data[i + 1] = 255;
+          data[i + 2] = 255;
+          data[i + 3] = 255;
+        } else {
+          data[i] = 0;
+          data[i + 1] = 0;
+          data[i + 2] = 0;
+          data[i + 3] = 0;
+        }
+      }
+      processedImgCtx.putImageData(imgData, 0, 0);
+    }
+
+    function updateMask(dt) {
+      maskCtx.clearRect(0, 0, width, height);
+
+      if (state.mode === 'text') {
+        const text = state.text || ' ';
+        maskCtx.fillStyle = '#ffffff';
+        maskCtx.font = `900 ${state.fontSize}px "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif`;
+        maskCtx.textBaseline = 'middle';
+        maskCtx.textAlign = 'left';
+
+        const textWidth = Math.max(1, maskCtx.measureText(text).width);
+        maskCtx.fillText(text, state.scrollX, height / 2);
+        if (!state.isPaused) {
+          state.scrollX -= FLOW_SPEED * dt;
+          if (state.scrollX < -textWidth - 40) {
+            state.scrollX = width + 40;
+          }
+        }
+      } else {
+        const pw = processedImgCanvas.width;
+        const ph = processedImgCanvas.height;
+        if (pw > 0 && ph > 0) {
+          const drawX = Math.round((width - pw) / 2);
+          const drawY = Math.round((height - ph) / 2);
+          maskCtx.drawImage(processedImgCanvas, drawX, drawY);
+        }
+      }
+    }
+
+    function renderDotsTwoLayer() {
+      const maskData = maskCtx.getImageData(0, 0, width, height).data;
+      dotFrameU32.fill(BLACK_U32);
+
+      // 層A（静止）：中心点が型の外側にあるドットだけを丸ごと（2x2px）描画
+      const ax = dotLayerA.x;
+      const ay = dotLayerA.y;
+      const ac = dotLayerA.c;
+      const maxX = width - 1;
+      for (let i = 0; i < ax.length; i++) {
+        const px = ax[i] | 0;
+        const py = ay[i];
+        const maskIdx = (py * width + px) * 4 + 3;
+        if (maskData[maskIdx] <= 128) {
+          const color = ac[i];
+          const row0 = py * width + px;
+          const row1 = row0 + width;
+          dotFrameU32[row0] = color;
+          dotFrameU32[row1] = color;
+          if (px < maxX) {
+            dotFrameU32[row0 + 1] = color;
+            dotFrameU32[row1 + 1] = color;
+          }
+        }
+      }
+
+      // 層B（一定速度で流れる）：中心点が型の内側にあるドットだけを丸ごと（2x2px）描画
+      const bx = dotLayerB.x;
+      const by = dotLayerB.y;
+      const bc = dotLayerB.c;
+      const offset = state.layerBOffsetX;
+      for (let i = 0; i < bx.length; i++) {
+        let fx = bx[i] + offset;
+        if (fx >= width) fx -= width;
+        const px = fx | 0;
+        const py = by[i];
+        const maskIdx = (py * width + px) * 4 + 3;
+        if (maskData[maskIdx] > 128) {
+          const color = bc[i];
+          const row0 = py * width + px;
+          const row1 = row0 + width;
+          dotFrameU32[row0] = color;
+          dotFrameU32[row1] = color;
+          if (px < maxX) {
+            dotFrameU32[row0 + 1] = color;
+            dotFrameU32[row1 + 1] = color;
+          }
+        }
+      }
+
+      ctx.putImageData(dotFrameImageData, 0, 0);
+    }
+
+    function advanceGifFrame(now) {
+      if (state.mode !== 'image' || gifFrames.length <= 1) return;
+      if (state.isPaused) {
+        gifLastFrameTime = now;
+        return;
+      }
+      if (!gifLastFrameTime) {
+        gifLastFrameTime = now;
+        return;
+      }
+      const current = gifFrames[gifFrameIndex];
+      if (now - gifLastFrameTime >= current.delayMs) {
+        gifLastFrameTime = now;
+        gifFrameIndex = (gifFrameIndex + 1) % gifFrames.length;
+        sourceImage = gifFrames[gifFrameIndex].canvas;
+        rebuildProcessedImage();
+      }
+    }
+
+    function updatePlayUI() {
+      togglePlayBtn.textContent = state.isPaused ? '再生する' : '一時停止';
+      stageBadge.textContent = state.isPaused
+        ? '一時停止中（クリックで再生）'
+        : '再生中（クリックで一時停止）';
+    }
+
+    function togglePause() {
+      state.isPaused = !state.isPaused;
+      updatePlayUI();
+    }
+
+    let lastTimestamp = performance.now();
+
+    function render(now = performance.now()) {
+      const dt = Math.min(0.05, Math.max(0, (now - lastTimestamp) / 1000));
+      lastTimestamp = now;
+
+      advanceGifFrame(now);
+      updateMask(dt);
+
+      if (!state.isPaused) {
+        if (state.mode === 'text') {
+          state.layerBOffsetX = (state.layerBOffsetX - FLOW_SPEED * dt + width) % width;
+        } else {
+          state.layerBOffsetX = (state.layerBOffsetX + FLOW_SPEED * dt) % width;
+        }
+      }
+
+      renderDotsTwoLayer();
+
+      requestAnimationFrame(render);
+    }
+
+    // =========================================================================
+    // 内蔵 GIF89a デコーダ（外部ライブラリ不要・file:// でも完全動作）
+    // =========================================================================
+    function lzwDecode(minCodeSize, data, pixelCount) {
+      const clearCode = 1 << minCodeSize;
+      const eoiCode = clearCode + 1;
+      let codeSize = minCodeSize + 1;
+      let codeMask = (1 << codeSize) - 1;
+      let available = clearCode + 2;
+      let oldCode = -1;
+      let first = 0;
+
+      const prefix = new Int16Array(4096);
+      const suffix = new Uint8Array(4096);
+      const stack = new Uint8Array(4097);
+      for (let i = 0; i < clearCode; i++) {
+        suffix[i] = i;
+      }
+
+      const out = new Uint8Array(pixelCount);
+      let outPos = 0;
+      let bitBuf = 0;
+      let bitCount = 0;
+      let dataPos = 0;
+
+      while (outPos < pixelCount) {
+        while (bitCount < codeSize) {
+          if (dataPos >= data.length) return out;
+          bitBuf |= data[dataPos++] << bitCount;
+          bitCount += 8;
+        }
+        let code = bitBuf & codeMask;
+        bitBuf >>= codeSize;
+        bitCount -= codeSize;
+
+        if (code === clearCode) {
+          codeSize = minCodeSize + 1;
+          codeMask = (1 << codeSize) - 1;
+          available = clearCode + 2;
+          oldCode = -1;
+          continue;
+        }
+        if (code === eoiCode) break;
+
+        if (oldCode === -1) {
+          out[outPos++] = suffix[code];
+          oldCode = code;
+          first = code;
+          continue;
+        }
+
+        const inCode = code;
+        let top = 0;
+        if (code >= available) {
+          stack[top++] = first;
+          code = oldCode;
+        }
+        while (code >= clearCode) {
+          stack[top++] = suffix[code];
+          code = prefix[code];
+        }
+        first = suffix[code];
+        stack[top++] = first;
+
+        if (available < 4096) {
+          prefix[available] = oldCode;
+          suffix[available] = first;
+          available++;
+          if ((available & codeMask) === 0 && available < 4096) {
+            codeSize++;
+            codeMask = (1 << codeSize) - 1;
+          }
+        }
+        oldCode = inCode;
+
+        while (top > 0 && outPos < pixelCount) {
+          out[outPos++] = stack[--top];
+        }
+      }
+      return out;
+    }
+
+    function decodeGifPureJS(arrayBuffer) {
+      const u8 = new Uint8Array(arrayBuffer);
+      if (u8.length < 14 || u8[0] !== 0x47 || u8[1] !== 0x49 || u8[2] !== 0x46) {
+        return [];
+      }
+
+      let pos = 6;
+      const gw = u8[pos] | (u8[pos + 1] << 8);
+      const gh = u8[pos + 2] | (u8[pos + 3] << 8);
+      const lsdPacked = u8[pos + 4];
+      pos += 7;
+
+      let gct = null;
+      if (lsdPacked & 0x80) {
+        const gctSize = 3 * (1 << ((lsdPacked & 0x07) + 1));
+        gct = u8.subarray(pos, pos + gctSize);
+        pos += gctSize;
+      }
+
+      const compBuffer = new Uint8ClampedArray(gw * gh * 4);
+      const frames = [];
+
+      let gceDisposal = 0;
+      let gceHasTrans = false;
+      let gceTransIndex = 0;
+      let gceDelayMs = 100;
+
+      function readSubBlocks() {
+        const chunks = [];
+        let total = 0;
+        while (pos < u8.length) {
+          const size = u8[pos++];
+          if (size === 0) break;
+          chunks.push(u8.subarray(pos, pos + size));
+          total += size;
+          pos += size;
+        }
+        const merged = new Uint8Array(total);
+        let offset = 0;
+        for (const ch of chunks) {
+          merged.set(ch, offset);
+          offset += ch.length;
+        }
+        return merged;
+      }
+
+      while (pos < u8.length && frames.length < MAX_GIF_FRAMES) {
+        const blockId = u8[pos++];
+        if (blockId === 0x3b) break; // Trailer
+
+        if (blockId === 0x21) {
+          const label = u8[pos++];
+          if (label === 0xf9) {
+            // Graphic Control Extension
+            const blockSize = u8[pos++];
+            const packed = u8[pos++];
+            gceDisposal = (packed >> 2) & 0x07;
+            gceHasTrans = Boolean(packed & 0x01);
+            const delayCs = u8[pos] | (u8[pos + 1] << 8);
+            gceDelayMs = Math.max(20, (delayCs || 10) * 10);
+            pos += 2;
+            gceTransIndex = u8[pos++];
+            pos += Math.max(0, blockSize - 4);
+            if (u8[pos] === 0) pos++;
+          } else {
+            readSubBlocks();
+          }
+          continue;
+        }
+
+        if (blockId === 0x2c) {
+          // Image Descriptor
+          const left = u8[pos] | (u8[pos + 1] << 8);
+          const top = u8[pos + 2] | (u8[pos + 3] << 8);
+          const fw = u8[pos + 4] | (u8[pos + 5] << 8);
+          const fh = u8[pos + 6] | (u8[pos + 7] << 8);
+          const imgPacked = u8[pos + 8];
+          pos += 9;
+
+          let colorTable = gct;
+          if (imgPacked & 0x80) {
+            const lctSize = 3 * (1 << ((imgPacked & 0x07) + 1));
+            colorTable = u8.subarray(pos, pos + lctSize);
+            pos += lctSize;
+          }
+
+          const interlaced = Boolean(imgPacked & 0x40);
+          const minCodeSize = u8[pos++];
+          const lzwData = readSubBlocks();
+          const indices = lzwDecode(minCodeSize, lzwData, fw * fh);
+
+          const prevSnapshot = gceDisposal === 3 ? new Uint8ClampedArray(compBuffer) : null;
+
+          // インターレース対応の行マッピング
+          const rowOrder = new Int32Array(fh);
+          if (!interlaced) {
+            for (let y = 0; y < fh; y++) rowOrder[y] = y;
+          } else {
+            const passes = [[0, 8], [4, 8], [2, 4], [1, 2]];
+            let dst = 0;
+            for (const [start, step] of passes) {
+              for (let y = start; y < fh; y += step) {
+                rowOrder[dst++] = y;
+              }
+            }
+          }
+
+          if (colorTable) {
+            for (let srcY = 0; srcY < fh; srcY++) {
+              const dstY = top + rowOrder[srcY];
+              if (dstY < 0 || dstY >= gh) continue;
+              const srcRowOffset = srcY * fw;
+              const dstRowOffset = dstY * gw;
+              for (let x = 0; x < fw; x++) {
+                const colorIdx = indices[srcRowOffset + x];
+                if (gceHasTrans && colorIdx === gceTransIndex) continue;
+                const dstX = left + x;
+                if (dstX < 0 || dstX >= gw) continue;
+                const cOff = colorIdx * 3;
+                const pOff = (dstRowOffset + dstX) * 4;
+                compBuffer[pOff] = colorTable[cOff];
+                compBuffer[pOff + 1] = colorTable[cOff + 1];
+                compBuffer[pOff + 2] = colorTable[cOff + 2];
+                compBuffer[pOff + 3] = 255;
+              }
+            }
+          }
+
+          // 透過部分を白背景に合成してフレームキャンバスを作成
+          const rawCanvas = document.createElement('canvas');
+          rawCanvas.width = gw;
+          rawCanvas.height = gh;
+          rawCanvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(compBuffer), gw, gh), 0, 0);
+
+          const frameCanvas = document.createElement('canvas');
+          frameCanvas.width = gw;
+          frameCanvas.height = gh;
+          const frameCtx = frameCanvas.getContext('2d');
+          frameCtx.fillStyle = '#ffffff';
+          frameCtx.fillRect(0, 0, gw, gh);
+          frameCtx.drawImage(rawCanvas, 0, 0);
+
+          frames.push({ canvas: frameCanvas, delayMs: gceDelayMs });
+
+          // フレーム後処理（disposal）
+          if (gceDisposal === 2) {
+            for (let y = top; y < top + fh && y < gh; y++) {
+              for (let x = left; x < left + fw && x < gw; x++) {
+                const pOff = (y * gw + x) * 4;
+                compBuffer[pOff] = 0;
+                compBuffer[pOff + 1] = 0;
+                compBuffer[pOff + 2] = 0;
+                compBuffer[pOff + 3] = 0;
+              }
+            }
+          } else if (gceDisposal === 3 && prevSnapshot) {
+            compBuffer.set(prevSnapshot);
+          }
+
+          // 次フレーム用に GCE をリセット
+          gceDisposal = 0;
+          gceHasTrans = false;
+          gceTransIndex = 0;
+          gceDelayMs = 100;
+          continue;
+        }
+      }
+
+      return frames;
+    }
+
+    // 動画録画（クライアント完結：MediaRecorder API）
+    let mediaRecorder = null;
+    let recordedChunks = [];
+    let recTimerId = null;
+    let recStartTime = 0;
+    let currentMimeType = '';
+
+    function pickBestVideoMimeType() {
+      if (typeof MediaRecorder === 'undefined') return '';
+      const candidates = [
+        'video/mp4;codecs=avc1.42E01E',
+        'video/mp4;codecs=avc1',
+        'video/mp4',
+        'video/webm;codecs=vp9',
+        'video/webm;codecs=vp8',
+        'video/webm'
+      ];
+      for (const mime of candidates) {
+        if (MediaRecorder.isTypeSupported(mime)) {
+          return mime;
+        }
+      }
+      return '';
+    }
+
+    function formatElapsed(ms) {
+      const totalSec = Math.floor(ms / 1000);
+      const m = String(Math.floor(totalSec / 60)).padStart(2, '0');
+      const s = String(totalSec % 60).padStart(2, '0');
+      return `${m}:${s}`;
+    }
+
+    function startRecording() {
+      if (!canvas.captureStream || typeof MediaRecorder === 'undefined') {
+        statusMsg.textContent = 'このブラウザは Canvas 動画録画（MediaRecorder）に対応していません。';
+        return;
+      }
+
+      currentMimeType = pickBestVideoMimeType();
+      const stream = canvas.captureStream(30);
+      recordedChunks = [];
+
+      try {
+        mediaRecorder = currentMimeType
+          ? new MediaRecorder(stream, { mimeType: currentMimeType, videoBitsPerSecond: 8_000_000 })
+          : new MediaRecorder(stream);
+      } catch (err) {
+        statusMsg.textContent = '録画の初期化に失敗しました: ' + err.message;
+        return;
+      }
+
+      mediaRecorder.ondataavailable = (e) => {
+        if (e.data && e.data.size > 0) {
+          recordedChunks.push(e.data);
+        }
+      };
+
+      mediaRecorder.onstop = () => {
+        const mime = mediaRecorder.mimeType || currentMimeType || 'video/webm';
+        const isMp4 = mime.includes('mp4');
+        const ext = isMp4 ? 'mp4' : 'webm';
+        const blob = new Blob(recordedChunks, { type: mime });
+        const url = URL.createObjectURL(blob);
+
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `motion-camouflage-${Date.now()}.${ext}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+
+        statusMsg.textContent = `動画を保存しました（.${ext} 形式 / ${(blob.size / 1024 / 1024).toFixed(2)} MB）。`;
+      };
+
+      mediaRecorder.start(200);
+      recStartTime = Date.now();
+      recTimeEl.textContent = '00:00';
+      recBadge.classList.add('active');
+      toggleRecordBtn.classList.add('recording');
+      toggleRecordBtn.textContent = '■ 録画を停止して保存';
+      const formatLabel = currentMimeType.includes('mp4') ? 'MP4' : 'WebM';
+      statusMsg.textContent = `録画中（${formatLabel}形式 / 30fps）…停止ボタンを押すと自動でダウンロードされます。`;
+
+      recTimerId = setInterval(() => {
+        recTimeEl.textContent = formatElapsed(Date.now() - recStartTime);
+      }, 250);
+    }
+
+    function stopRecording() {
+      if (mediaRecorder && mediaRecorder.state !== 'inactive') {
+        mediaRecorder.stop();
+      }
+      clearInterval(recTimerId);
+      recBadge.classList.remove('active');
+      toggleRecordBtn.classList.remove('recording');
+      toggleRecordBtn.textContent = '● 動画録画を開始';
+    }
+
+    async function loadImageFile(file) {
+      if (!file || !file.type.startsWith('image/')) {
+        statusMsg.textContent = '画像ファイル（PNG / JPG / WebP / GIF）を選択してください。';
+        return;
+      }
+
+      const isGif = file.type === 'image/gif' || /\.gif$/i.test(file.name);
+      if (isGif) {
+        statusMsg.textContent = 'GIFアニメーションを解析中…';
+        try {
+          const buffer = await file.arrayBuffer();
+          const frames = decodeGifPureJS(buffer);
+          if (frames.length > 1) {
+            gifFrames = frames;
+            gifFrameIndex = 0;
+            gifLastFrameTime = performance.now();
+            sourceImage = gifFrames[0].canvas;
+            dropzoneLabel.textContent = `GIF読み込み済み: ${file.name}（${frames.length}フレーム / クリックで変更）`;
+            rebuildProcessedImage();
+            state.scrollX = width + 40;
+            statusMsg.textContent = `アニメーションGIF（${frames.length}フレーム）を白黒カモフラージュ化しました。`;
+            return;
+          }
+        } catch (err) {
+          console.error('GIF decode error:', err);
+          statusMsg.textContent = 'GIFの解析に失敗したため静止画として読み込みました。';
+        }
+      }
+
+      gifFrames = [];
+      gifFrameIndex = 0;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          sourceImage = img;
+          dropzoneLabel.textContent = `読み込み済み: ${file.name}（クリックで変更）`;
+          rebuildProcessedImage();
+          state.scrollX = width + 40;
+          statusMsg.textContent = '画像を白黒カモフラージュ化しました。';
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    }
+
+    // イベント設定
+    canvas.addEventListener('click', togglePause);
+    togglePlayBtn.addEventListener('click', togglePause);
+
+    toggleRecordBtn.addEventListener('click', () => {
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        stopRecording();
+      } else {
+        startRecording();
+      }
+    });
+
+    function switchMode(mode) {
+      state.mode = mode;
+      const isText = mode === 'text';
+      tabTextBtn.classList.toggle('active', isText);
+      tabImageBtn.classList.toggle('active', !isText);
+      tabTextBtn.setAttribute('aria-selected', String(isText));
+      tabImageBtn.setAttribute('aria-selected', String(!isText));
+      panelText.classList.toggle('active', isText);
+      panelImage.classList.toggle('active', !isText);
+      shareXBtn.style.display = isText ? '' : 'none';
+      state.scrollX = width + 40;
+    }
+
+    tabTextBtn.addEventListener('click', () => switchMode('text'));
+    tabImageBtn.addEventListener('click', () => switchMode('image'));
+
+    textInput.addEventListener('input', (e) => {
+      state.text = e.target.value;
+    });
+
+    fontSizeInput.addEventListener('input', (e) => {
+      state.fontSize = Number(e.target.value);
+      fontSizeVal.textContent = `${state.fontSize}px`;
+    });
+
+    dropzone.addEventListener('click', () => imageInput.click());
+    imageInput.addEventListener('change', (e) => {
+      if (e.target.files && e.target.files[0]) {
+        loadImageFile(e.target.files[0]);
+      }
+    });
+
+    dropzone.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      dropzone.classList.add('dragover');
+    });
+    dropzone.addEventListener('dragleave', () => {
+      dropzone.classList.remove('dragover');
+    });
+    dropzone.addEventListener('drop', (e) => {
+      e.preventDefault();
+      dropzone.classList.remove('dragover');
+      if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+        loadImageFile(e.dataTransfer.files[0]);
+      }
+    });
+
+    // Xシェアボタン（文字モード専用：現在の文字・サイズをURLに付与）
+    shareXBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const shareUrl = new URL(location.href);
+      shareUrl.searchParams.set('t', state.text);
+      shareUrl.searchParams.set('s', String(state.fontSize));
+      const text = encodeURIComponent('とまったら消えちゃうジェネレータ！何が書いてあるか読める？');
+      const url = encodeURIComponent(shareUrl.toString());
+      window.open(`https://twitter.com/intent/tweet?text=${text}&url=${url}`, '_blank', 'noopener,noreferrer');
+    });
+
+    // 初期化
+    sourceImage = createSampleSilhouette();
+    rebuildProcessedImage();
+    updatePlayUI();
+
+    const detectedMime = pickBestVideoMimeType();
+    if (detectedMime) {
+      statusMsg.textContent = `動画書き出し対応（${detectedMime.includes('mp4') ? 'MP4' : 'WebM'} 形式 / 30fps）`;
+    } else {
+      toggleRecordBtn.disabled = true;
+      statusMsg.textContent = 'このブラウザでは動画録画に非対応です（Chrome / Edge / Safari 最新版を推奨）。';
+    }
+
+    render();
+  </script>
+</body>
+</html>

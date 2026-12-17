@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Idea Lab - Webプロトタイプ実験場</title>
+  <meta name="description" content="ブラウザで動く小さなアイデアや実験的Webツールをまとめたページです。">
+  <meta property="og:title" content="Idea Lab - Webプロトタイプ実験場">
+  <meta property="og:description" content="ブラウザで動く小さなアイデアや実験的Webツールをまとめたページです。">
+  <meta property="og:type" content="website">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="stylesheet" href="./assets/css/top.css">
+</head>
+<body>
+  <div class="container">
+    <header>
+      <span class="badge">IDEA LAB</span>
+      <h1>Webプロトタイプ実験場</h1>
+      <p class="lead">ブラウザだけで動く小さなアイデアを置いておく場所です。気になるものを開いて試してみてください。</p>
+    </header>
+
+    <main>
+      <div id="idea-grid" class="grid" aria-live="polite"></div>
+    </main>
+
+    <footer>
+      <span>Hosted on GitHub Pages / Pure Static Web</span>
+    </footer>
+  </div>
+
+  <script src="./assets/data/ideas.js"></script>
+  <script>
+    const grid = document.getElementById('idea-grid');
+    const ideas = window.IDEAS || [];
+
+    if (ideas.length === 0) {
+      grid.innerHTML = '<p class="lead">まだアイデアがありません。</p>';
+    } else {
+      grid.innerHTML = ideas.map((item) => {
+        const tagsHtml = (item.tags || [])
+          .map((tag) => `<span class="tag">${escapeHtml(tag)}</span>`)
+          .join('');
+        return `
+          <a class="card" href="${escapeHtml(item.path)}">
+            <div class="card-meta">
+              <span class="status">● ${escapeHtml(item.status || '公開中')}</span>
+              <span>${escapeHtml(item.date || '')}</span>
+            </div>
+            <h2>${escapeHtml(item.title)}</h2>
+            <p>${escapeHtml(item.description)}</p>
+            <div class="tags">${tagsHtml}</div>
+          </a>
+        `;
+      }).join('');
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+  </script>
+</body>
+</html>
